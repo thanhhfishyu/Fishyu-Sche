@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SmartScheduler</string>
+    <string name="dashboard">Tổng quan</string>
+    <string name="schedule">Lịch trình</string>
+    <string name="tasks">Công việc</string>
+    <string name="reminders">Nhắc nhở</string>
+    <string name="settings">Cài đặt</string>
+    <string name="add_task">Thêm công việc</string>
+    <string name="add_reminder">Thêm nhắc nhở</string>
+    <string name="ai_suggest">AI Gợi ý</string>
+    <string name="analyze">Phân tích</string>
+    <string name="save">Lưu</string>
+    <string name="cancel">Hủy</string>
+    <string name="delete">Xóa</string>
+    <string name="edit">Sửa</string>
+    <string name="study">Học tập</string>
+    <string name="work">Làm việc</string>
+    <string name="personal">Cá nhân</string>
+    <string name="no_tasks">Chưa có công việc nào</string>
+    <string name="no_reminders">Chưa có nhắc nhở nào</string>
+    <string name="api_key_hint">Dán API key tại đây</string>
+    <string name="test_api">Kiểm tra API</string>
+</resources>
