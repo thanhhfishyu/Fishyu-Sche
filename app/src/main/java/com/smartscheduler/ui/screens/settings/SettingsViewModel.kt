@@ -54,12 +54,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _extractedColors = MutableStateFlow<ThemeManager.ExtractedColors?>(null)
     val extractedColors: StateFlow<ThemeManager.ExtractedColors?> = _extractedColors.asStateFlow()
 
-    fun saveGoogleAiKey(key: String) {
-        viewModelScope.launch { prefs.saveGoogleAiKey(key.trim()) }
+    private fun saved(msg: String) =
+        android.widget.Toast.makeText(appContext, msg, android.widget.Toast.LENGTH_SHORT).show()
+
+    fun saveGoogleAiKey(key: String, notify: Boolean = true) {
+        viewModelScope.launch { prefs.saveGoogleAiKey(key.trim()); if (notify) saved("Đã lưu key Google AI") }
     }
 
-    fun saveGroqKey(key: String) {
-        viewModelScope.launch { prefs.saveGroqKey(key.trim()) }
+    fun saveGroqKey(key: String, notify: Boolean = true) {
+        viewModelScope.launch { prefs.saveGroqKey(key.trim()); if (notify) saved("Đã lưu key Groq") }
     }
 
     fun savePreferredProvider(provider: String) {
@@ -94,7 +97,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun saveUserName(name: String) {
-        viewModelScope.launch { prefs.saveUserName(name) }
+        viewModelScope.launch { prefs.saveUserName(name); saved("Đã lưu tên") }
     }
 
     fun testApiConnection(providerName: String, key: String) {
@@ -110,11 +113,19 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 val result = AIService(provider).testConnection()
                 _testStatus.value = result.fold(
                     onSuccess = { "✅ $it" },
-                    onFailure = { "❌ Lỗi: ${it.message ?: "Không xác định"}" }
+                    onFailure = { "❌ " + friendlyError(it) }
                 )
             } finally {
                 _isTesting.value = false
             }
         }
+    }
+
+    private fun friendlyError(e: Throwable): String = when {
+        e is retrofit2.HttpException && e.code() in listOf(400, 401, 403) -> "Key không đúng hoặc chưa được bật quyền dùng API."
+        e is retrofit2.HttpException && e.code() == 429 -> "Đã hết lượt miễn phí, thử lại sau ít phút."
+        e is retrofit2.HttpException -> "Máy chủ AI báo lỗi ${e.code()}, thử lại sau."
+        e is java.io.IOException -> "Không kết nối được mạng."
+        else -> e.message ?: "Lỗi không xác định"
     }
 }

@@ -204,9 +204,9 @@ fun SettingsScreen(
                                 onClick = {
                                     val keyToTest = if (preferredProvider == "google") googleInput else groqInput
                                     if (preferredProvider == "google") {
-                                        viewModel.saveGoogleAiKey(googleInput)
+                                        viewModel.saveGoogleAiKey(googleInput, notify = false)
                                     } else {
-                                        viewModel.saveGroqKey(groqInput)
+                                        viewModel.saveGroqKey(groqInput, notify = false)
                                     }
                                     viewModel.testApiConnection(preferredProvider, keyToTest)
                                 }
@@ -392,7 +392,7 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Phiên bản 1.1. Thời gian biểu cho sinh viên, bơi qua deadline nhẹ nhàng hơn.",
+                            text = "Phiên bản 1.2. Thời gian biểu cho sinh viên, bơi qua deadline nhẹ nhàng hơn.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

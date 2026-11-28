@@ -21,7 +21,8 @@ object ThemeManager {
         val secondary: Color,
         val tertiary: Color,
         val background: Color,
-        val surface: Color
+        val surface: Color,
+        val isDark: Boolean = true
     )
 
     /**
@@ -80,7 +81,11 @@ object ThemeManager {
                 secondary = secondaryColor,
                 tertiary = tertiaryColor,
                 background = backgroundColor,
-                surface = surfaceColor
+                surface = surfaceColor,
+                // Ảnh tối thì giao diện tối, ảnh sáng thì giao diện sáng, để chữ luôn đọc được trên nền ảnh.
+                isDark = palette.dominantSwatch?.let {
+                    androidx.core.graphics.ColorUtils.calculateLuminance(it.rgb) < 0.5
+                } ?: true
             )
         } catch (e: Exception) {
             e.printStackTrace()

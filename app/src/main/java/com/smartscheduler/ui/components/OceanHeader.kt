@@ -8,6 +8,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -68,7 +69,22 @@ fun OceanHeader(title: String, subtitle: String, modifier: Modifier = Modifier) 
             .height(150.dp)
             .clip(RoundedCornerShape(20.dp))
     ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
+        val themeImage = com.smartscheduler.ui.theme.LocalThemeImage.current
+        if (themeImage != null) {
+            coil.compose.AsyncImage(
+                model = themeImage,
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+            Box(
+                Modifier.matchParentSize().background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        listOf(Color.Black.copy(alpha = 0.65f), Color.Transparent)
+                    )
+                )
+            )
+        } else Canvas(modifier = Modifier.matchParentSize()) {
             drawRect(Night)
             val px = 4.dp.toPx()
             drawPixelWave(WaveFar, baseY = size.height - 6 * px, amp = 2, period = 46f, shift = -shift, px = px)

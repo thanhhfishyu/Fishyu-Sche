@@ -1,5 +1,15 @@
 package com.smartscheduler
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import com.smartscheduler.ui.theme.LocalThemeImage
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -86,6 +96,26 @@ class MainActivity : ComponentActivity() {
                 darkTheme = isDarkTheme,
                 customColors = customColors
             ) {
+              val themeImage = if (customColors != null && customImageUri.isNotBlank()) Uri.parse(customImageUri) else null
+              CompositionLocalProvider(LocalThemeImage provides themeImage) {
+              Box(modifier = Modifier.fillMaxSize().background(
+                  if (themeImage != null) Color.Black else MaterialTheme.colorScheme.background
+              )) {
+                if (themeImage != null) {
+                    // Ảnh theme làm nền toàn app, phủ một lớp mờ để chữ trên thẻ vẫn rõ.
+                    AsyncImage(
+                        model = themeImage,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            if (customColors?.isDark != false) Color.Black.copy(alpha = 0.35f)
+                            else Color.White.copy(alpha = 0.30f)
+                        )
+                    )
+                }
                 val navController = rememberNavController()
                 val backStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = backStackEntry?.destination?.route
@@ -146,6 +176,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+              }
+              }
             }
         }
     }
