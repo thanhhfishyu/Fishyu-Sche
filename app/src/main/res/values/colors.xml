@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#1565C0</color>
-    <color name="primary_dark">#003258</color>
+    <color name="primary">#0077B6</color>
+    <color name="primary_dark">#0A1628</color>
     <color name="accent">#FF9800</color>
     <color name="study_color">#4CAF50</color>
     <color name="work_color">#1E88E5</color>

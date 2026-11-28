@@ -1,5 +1,10 @@
 package com.smartscheduler.notification
 
+import com.smartscheduler.data.local.AppDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -23,5 +28,14 @@ class ReminderReceiver : BroadcastReceiver() {
             title = title,
             message = message
         )
+        // Nhắc nhở một lần: đã kêu thì chuyển sang "đã xong" để danh sách không còn hiện là đang chờ.
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                AppDatabase.getInstance(context).reminderDao().deactivateReminder(reminderId)
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }

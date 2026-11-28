@@ -19,6 +19,8 @@ object NotificationHelper {
     private const val EXTRA_REMINDER_ID = "reminder_id"
     private const val EXTRA_TITLE = "title"
     private const val EXTRA_MESSAGE = "message"
+    // Deadline và nhắc nhở dùng hai bảng khác nhau nên id có thể trùng; tách dải id để thông báo không đè nhau.
+    private const val DEADLINE_ID_OFFSET = 1_000_000
 
     /**
      * Creates both notification channels. Safe to call repeatedly —
@@ -62,11 +64,12 @@ object NotificationHelper {
             .setContentText(timeLeft)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
+            .setContentIntent(openAppIntent(context, DEADLINE_ID_OFFSET + taskId.toInt()))
             .build()
 
         try {
             NotificationManagerCompat.from(context)
-                .notify(taskId.toInt(), notification)
+                .notify(DEADLINE_ID_OFFSET + taskId.toInt(), notification)
         } catch (_: SecurityException) {
             // Missing POST_NOTIFICATIONS permission on API 33+
         }
@@ -87,6 +90,7 @@ object NotificationHelper {
             .setContentText(message)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
+            .setContentIntent(openAppIntent(context, reminderId.toInt()))
             .build()
 
         try {
@@ -143,6 +147,16 @@ object NotificationHelper {
     }
 
     // ── Private helpers ──────────────────────────────────────────────
+
+    private fun openAppIntent(context: Context, requestCode: Int): PendingIntent {
+        val intent = Intent(context, com.smartscheduler.MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        return PendingIntent.getActivity(
+            context, requestCode, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
 
     private fun buildReminderPendingIntent(
         context: Context,

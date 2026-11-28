@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SmartScheduler</string>
+    <string name="app_name">Fishyu Sche</string>
     <string name="dashboard">Tổng quan</string>
     <string name="schedule">Lịch trình</string>
     <string name="tasks">Công việc</string>

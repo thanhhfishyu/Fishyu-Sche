@@ -67,7 +67,7 @@ class RemindersViewModel(application: Application) : AndroidViewModel(applicatio
                 context = appContext,
                 reminderId = id,
                 title = title,
-                message = message.ifBlank { "Nhắc nhở từ SmartScheduler" },
+                message = message.ifBlank { "Nhắc nhở từ Fishyu Sche" },
                 triggerTime = triggerTime
             )
         }

@@ -386,13 +386,13 @@ fun SettingsScreen(
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "ℹ️ Về SmartScheduler",
+                            text = "Về Fishyu Sche",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Phiên bản 1.0.0 — Thời gian biểu cá nhân hóa tích hợp AI cho sinh viên Đại học.",
+                            text = "Phiên bản 1.1. Thời gian biểu cho sinh viên, bơi qua deadline nhẹ nhàng hơn.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

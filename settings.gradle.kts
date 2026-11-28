@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "SmartScheduler"
+rootProject.name = "FishyuSche"
 include(":app")

@@ -35,8 +35,15 @@ class DeadlineCheckWorker(
             .first()
             .filter { !it.isCompleted }
 
+        // Worker chạy mỗi 15 phút; nhớ các deadline đã báo để không báo lặp lại cùng một việc.
+        val sent = applicationContext.getSharedPreferences("deadline_notified", Context.MODE_PRIVATE)
+        val sentKeys = sent.getStringSet("keys", emptySet()).orEmpty()
+            .filter { it.substringAfter(':').toLongOrNull()?.let { d -> d > now } == true }
+            .toMutableSet()
         for (task in approachingTasks) {
             val deadline = task.deadline ?: continue
+            val key = "${task.id}:$deadline"
+            if (!sentKeys.add(key)) continue
             val timeLeft = formatTimeLeftVietnamese(deadline - now)
 
             NotificationHelper.showDeadlineNotification(
@@ -47,6 +54,7 @@ class DeadlineCheckWorker(
             )
         }
 
+        sent.edit().putStringSet("keys", sentKeys).apply()
         return Result.success()
     }
 

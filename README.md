@@ -1,4 +1,4 @@
-# SmartScheduler — Thời Gian Biểu Cá Nhân Hóa Cho Sinh Viên (Android)
+# Fishyu Sche — Thời gian biểu cho sinh viên (Android)
 
 Ứng dụng Android (Kotlin + Jetpack Compose + Material 3) giúp sinh viên đại học cân bằng giữa **học tập**, **làm thêm**, **deadline**, **nhắc nhở sinh hoạt**, tích hợp **AI miễn phí (Google AI Studio & Groq)** và **tùy biến theme từ ảnh**.
 
@@ -38,6 +38,6 @@
 ## Cách mở và build app
 
 1. Mở **Android Studio** (Hedgehog / Iguana / Jellyfish hoặc mới hơn).
-2. Chọn **Open** → trỏ đến thư mục `SmartScheduler`.
+2. Chọn **Open** → trỏ đến thư mục `Fishyu Sche`.
 3. Chờ Gradle đồng bộ (Android SDK 34, JDK 17).
 4. Kết nối điện thoại Android (API 26+) hoặc tạo Android Emulator rồi nhấn **Run** (▶).
