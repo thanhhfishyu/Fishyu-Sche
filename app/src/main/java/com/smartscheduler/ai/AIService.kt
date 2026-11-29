@@ -126,9 +126,10 @@ Trả lời bằng tiếng Việt, dạng danh sách Markdown, mỗi gợi ý 1 
 
     companion object {
         fun createProvider(preferredProvider: String, googleKey: String, groqKey: String): AIProvider {
+            // Mặc định Groq (nhanh, ổn định); chỉ dùng Gemini khi bạn chọn Gemini hoặc không có key Groq.
             return when (preferredProvider) {
-                "groq" -> if (groqKey.isNotBlank()) GroqProvider(groqKey) else GoogleAIProvider(googleKey)
-                else -> if (googleKey.isNotBlank()) GoogleAIProvider(googleKey) else GroqProvider(groqKey)
+                "google" -> if (googleKey.isNotBlank()) GoogleAIProvider(googleKey) else GroqProvider(groqKey)
+                else -> if (groqKey.isNotBlank()) GroqProvider(groqKey) else GoogleAIProvider(googleKey)
             }
         }
     }

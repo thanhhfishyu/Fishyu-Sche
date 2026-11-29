@@ -163,10 +163,10 @@ object AIPlanner {
             val qKey = prefs.groqKey.first()
             require(gKey.isNotBlank() || qKey.isNotBlank()) { "Chưa có API key. Vào Cài đặt để nhập key." }
             // Thử nhà cung cấp bạn chọn trước, lỗi thì thử cái còn lại.
-            val preferGroq = prefs.preferredAiProvider.first() == "groq"
+            val preferGroq = prefs.preferredAiProvider.first() != "google"
             val tries = buildList<suspend () -> Result<String>> {
                 val gemini: suspend () -> Result<String> = { GoogleAIProvider(gKey).generateWithImage(prompt, null, json = true) }
-                val groq: suspend () -> Result<String> = { GroqProvider(qKey).generateResponse(prompt) }
+                val groq: suspend () -> Result<String> = { GroqProvider(qKey).generate(prompt, json = true) }
                 if (preferGroq) { if (qKey.isNotBlank()) add(groq); if (gKey.isNotBlank()) add(gemini) }
                 else { if (gKey.isNotBlank()) add(gemini); if (qKey.isNotBlank()) add(groq) }
             }

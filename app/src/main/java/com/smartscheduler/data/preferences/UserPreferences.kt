@@ -54,7 +54,7 @@ class UserPreferences(private val context: Context) {
     }
 
     val preferredAiProvider: Flow<String> = context.dataStore.data.map { preferences ->
-        preferences[PREFERRED_AI_PROVIDER] ?: "google"
+        preferences[PREFERRED_AI_PROVIDER] ?: "groq"
     }
 
     val userName: Flow<String> = context.dataStore.data.map { preferences ->

@@ -28,7 +28,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
 
     val preferredAiProvider: StateFlow<String> = prefs.preferredAiProvider
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "google")
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "groq")
 
     val selectedTheme: StateFlow<String> = prefs.selectedTheme
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "light")

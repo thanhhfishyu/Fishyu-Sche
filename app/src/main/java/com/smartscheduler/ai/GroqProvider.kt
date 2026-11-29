@@ -14,11 +14,17 @@ data class GroqMessage(
     val content: String
 )
 
+data class GroqResponseFormat(val type: String)
+
 data class GroqRequest(
-    val model: String = "llama-3.3-70b-versatile",
+    val model: String,
     val messages: List<GroqMessage>,
-    val temperature: Double = 0.7,
-    val max_tokens: Int = 1024
+    val temperature: Double = 0.6,
+    // gpt-oss là model suy luận: phần suy nghĩ cũng tính vào giới hạn này, để rộng để còn chỗ cho câu trả lời.
+    val max_completion_tokens: Int = 4096,
+    // Suy nghĩ ít cho nhanh; việc của app (tóm tắt, xếp lịch) không cần suy luận sâu.
+    val reasoning_effort: String? = "low",
+    val response_format: GroqResponseFormat? = null
 )
 
 data class GroqResponse(
@@ -66,8 +72,7 @@ interface GroqApi {
 
 class GroqProvider(private val apiKey: String) : AIProvider {
     companion object {
-        private const val DEFAULT_MODEL = "llama-3.3-70b-versatile"
-        @Volatile private var model: String? = null
+        private val MODELS = listOf("openai/gpt-oss-20b", "openai/gpt-oss-120b")
     }
 
     private val api: GroqApi by lazy {
@@ -91,60 +96,38 @@ class GroqProvider(private val apiKey: String) : AIProvider {
 
     override fun isConfigured(): Boolean = apiKey.isNotBlank()
 
-    override suspend fun generateResponse(prompt: String): Result<String> {
+    override suspend fun generateResponse(prompt: String): Result<String> = generate(prompt, json = false)
+
+    /**
+     * Groq chỉ còn GPT-OSS là model chữ chính thức (Llama 3.3 bị gỡ 16/08/2026).
+     * Dùng bản 20B (nhanh nhất), nếu bị gỡ thì thử bản 120B.
+     */
+    suspend fun generate(prompt: String, json: Boolean): Result<String> {
         if (!isConfigured()) {
             return Result.failure(IllegalStateException("Groq API key chưa được cấu hình"))
         }
-        return try {
-            val auth = "Bearer ${apiKey.trim()}"
-            val messages = listOf(GroqMessage(role = "user", content = prompt))
-            val response = try {
-                api.createChatCompletion(auth, GroqRequest(model = model ?: DEFAULT_MODEL, messages = messages))
+        val auth = "Bearer ${apiKey.trim()}"
+        val messages = listOf(GroqMessage(role = "user", content = prompt))
+        var last: Exception? = null
+        for (m in MODELS) {
+            try {
+                val res = api.createChatCompletion(
+                    auth,
+                    GroqRequest(model = m, messages = messages,
+                        response_format = if (json) GroqResponseFormat("json_object") else null)
+                )
+                val text = res.choices?.firstOrNull()?.message?.content
+                if (!text.isNullOrBlank()) return Result.success(text.trim())
+                last = Exception(res.error?.message ?: "Groq trả lời rỗng (model $m)")
             } catch (e: retrofit2.HttpException) {
-                // Groq hay gỡ model cũ (404 / 400). Lấy danh sách model còn chạy rồi thử lại một lần.
-                if (e.code() != 404 && e.code() != 400) throw e
-                val ids = api.listModels(auth).data.orEmpty().filter { it.active != false }.map { it.id }
-                val picked = ids.firstOrNull { "llama" in it && "versatile" in it }
-                    ?: ids.firstOrNull { "llama" in it && "guard" !in it }
-                    ?: ids.firstOrNull { "whisper" !in it && "guard" !in it && "tts" !in it }
-                    ?: throw e
-                model = picked
-                api.createChatCompletion(auth, GroqRequest(model = picked, messages = messages))
+                last = e
+                if (e.code() != 404 && e.code() != 400) break   // model không có thì thử model kế, lỗi khác thì dừng
+            } catch (e: Exception) {
+                last = e
+                break
             }
-            val text = response.choices?.firstOrNull()?.message?.content
-            if (!text.isNullOrBlank()) {
-                Result.success(text.trim())
-            } else {
-                val errMsg = response.error?.message ?: "Không nhận được phản hồi từ Groq"
-                Result.failure(Exception(errMsg))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
         }
+        return Result.failure(last ?: Exception("Không nhận được phản hồi từ Groq"))
     }
 
-    /** Gửi ảnh (base64 JPEG) cho model đọc được ảnh của Groq (Llama 4 Scout / Maverick). */
-    suspend fun generateWithImage(prompt: String, imageBase64: String): Result<String> {
-        if (!isConfigured()) return Result.failure(IllegalStateException("Groq API key chưa được cấu hình"))
-        return try {
-            val auth = "Bearer ${apiKey.trim()}"
-            val ids = api.listModels(auth).data.orEmpty().filter { it.active != false }.map { it.id }
-            val model = ids.firstOrNull { "scout" in it } ?: ids.firstOrNull { "maverick" in it }
-                ?: ids.firstOrNull { "vision" in it }
-                ?: return Result.failure(IllegalStateException("Groq hiện không có model đọc được ảnh"))
-            val msg = GroqVisionMessage(
-                "user",
-                listOf(
-                    GroqPart("text", text = prompt),
-                    GroqPart("image_url", image_url = GroqImageUrl("data:image/jpeg;base64,$imageBase64"))
-                )
-            )
-            val res = api.createVisionCompletion(auth, GroqVisionRequest(model, listOf(msg)))
-            val text = res.choices?.firstOrNull()?.message?.content
-            if (!text.isNullOrBlank()) Result.success(text.trim())
-            else Result.failure(Exception(res.error?.message ?: "Groq không trả lời"))
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
 }
