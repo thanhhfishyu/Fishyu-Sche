@@ -21,6 +21,17 @@ android {
         }
     }
 
+    // Dùng chung một chữ ký cho mọi bản build (máy cá nhân và GitHub Actions),
+    // để cài bản mới đè lên bản cũ được mà không phải gỡ và mất dữ liệu.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("fishyu-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
