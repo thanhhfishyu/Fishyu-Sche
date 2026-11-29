@@ -34,7 +34,13 @@ data class GroqError(
     val message: String? = null
 )
 
+data class GroqModel(val id: String = "", val active: Boolean? = true)
+data class GroqModelList(val data: List<GroqModel>? = null)
+
 interface GroqApi {
+    @retrofit2.http.GET("openai/v1/models")
+    suspend fun listModels(@Header("Authorization") authorization: String): GroqModelList
+
     @POST("openai/v1/chat/completions")
     suspend fun createChatCompletion(
         @Header("Authorization") authorization: String,
@@ -43,6 +49,10 @@ interface GroqApi {
 }
 
 class GroqProvider(private val apiKey: String) : AIProvider {
+    companion object {
+        private const val DEFAULT_MODEL = "llama-3.3-70b-versatile"
+        @Volatile private var model: String? = null
+    }
 
     private val api: GroqApi by lazy {
         val logging = HttpLoggingInterceptor().apply {
@@ -69,10 +79,21 @@ class GroqProvider(private val apiKey: String) : AIProvider {
             return Result.failure(IllegalStateException("Groq API key chưa được cấu hình"))
         }
         return try {
-            val request = GroqRequest(
-                messages = listOf(GroqMessage(role = "user", content = prompt))
-            )
-            val response = api.createChatCompletion("Bearer ${apiKey.trim()}", request)
+            val auth = "Bearer ${apiKey.trim()}"
+            val messages = listOf(GroqMessage(role = "user", content = prompt))
+            val response = try {
+                api.createChatCompletion(auth, GroqRequest(model = model ?: DEFAULT_MODEL, messages = messages))
+            } catch (e: retrofit2.HttpException) {
+                // Groq hay gỡ model cũ (404 / 400). Lấy danh sách model còn chạy rồi thử lại một lần.
+                if (e.code() != 404 && e.code() != 400) throw e
+                val ids = api.listModels(auth).data.orEmpty().filter { it.active != false }.map { it.id }
+                val picked = ids.firstOrNull { "llama" in it && "versatile" in it }
+                    ?: ids.firstOrNull { "llama" in it && "guard" !in it }
+                    ?: ids.firstOrNull { "whisper" !in it && "guard" !in it && "tts" !in it }
+                    ?: throw e
+                model = picked
+                api.createChatCompletion(auth, GroqRequest(model = picked, messages = messages))
+            }
             val text = response.choices?.firstOrNull()?.message?.content
             if (!text.isNullOrBlank()) {
                 Result.success(text.trim())

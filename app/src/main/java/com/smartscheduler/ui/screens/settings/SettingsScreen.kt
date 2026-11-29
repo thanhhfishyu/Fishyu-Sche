@@ -144,7 +144,7 @@ fun SettingsScreen(
                             FilterChip(
                                 selected = preferredProvider == "groq",
                                 onClick = { viewModel.savePreferredProvider("groq") },
-                                label = { Text("Groq (Llama 3.3)") }
+                                label = { Text("Groq (Llama)") }
                             )
                         }
 
@@ -392,7 +392,7 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Phiên bản 1.2. Thời gian biểu cho sinh viên, bơi qua deadline nhẹ nhàng hơn.",
+                            text = "Phiên bản 1.2.1. Thời gian biểu cho sinh viên, bơi qua deadline nhẹ nhàng hơn.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

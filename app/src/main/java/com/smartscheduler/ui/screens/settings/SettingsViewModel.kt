@@ -123,6 +123,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private fun friendlyError(e: Throwable): String = when {
         e is retrofit2.HttpException && e.code() in listOf(400, 401, 403) -> "Key không đúng hoặc chưa được bật quyền dùng API."
+        e is retrofit2.HttpException && e.code() == 404 -> "Không tìm thấy model AI, hãy cập nhật app."
         e is retrofit2.HttpException && e.code() == 429 -> "Đã hết lượt miễn phí, thử lại sau ít phút."
         e is retrofit2.HttpException -> "Máy chủ AI báo lỗi ${e.code()}, thử lại sau."
         e is java.io.IOException -> "Không kết nối được mạng."
