@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +53,7 @@ private const val DAY_END = 23 * 60    // 23:00
 
 /** Màu một khối: lịch AI xếp màu san hô, lịch cố định màu biển, còn lại theo màu đã lưu. */
 fun blockColor(b: ScheduleBlockEntity): Color = when {
-    b.type == AIPlanner.TYPE_PLAN -> PlanColor
+    b.type == AIPlanner.TYPE_PLAN || b.type == AIPlanner.TYPE_PLAN_LOCKED -> PlanColor
     b.isFixed -> FixedColor
     else -> runCatching { Color(android.graphics.Color.parseColor(b.color)) }.getOrDefault(FixedColor)
 }
@@ -141,7 +142,7 @@ private fun Legend(c: Color, text: String) {
 
 /** Một dòng gọn: giờ + tên. Bấm để mở phòng học, ghi chú, nút xoá. */
 @Composable
-fun BlockRow(block: ScheduleBlockEntity, onDelete: () -> Unit) {
+fun BlockRow(block: ScheduleBlockEntity, onDelete: () -> Unit, onEdit: () -> Unit = {}) {
     var open by rememberSaveable(block.id) { mutableStateOf(false) }
     val hm = remember { SimpleDateFormat("HH:mm", Locale.US) }
     val color = blockColor(block)
@@ -177,6 +178,7 @@ fun BlockRow(block: ScheduleBlockEntity, onDelete: () -> Unit) {
                 Spacer(Modifier.height(6.dp))
                 val kind = when {
                     block.type == AIPlanner.TYPE_PLAN -> "AI xếp từ mục Công việc"
+                    block.type == AIPlanner.TYPE_PLAN_LOCKED -> "AI xếp, bạn đã chốt giờ"
                     block.isFixed -> "Lịch cố định"
                     else -> "Lịch tự thêm"
                 }
@@ -185,6 +187,9 @@ fun BlockRow(block: ScheduleBlockEntity, onDelete: () -> Unit) {
                 val note = block.description.replace("[ảnh]", "").trim()
                 if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    IconButton(onClick = onEdit) {
+                        Icon(androidx.compose.material.icons.Icons.Outlined.Edit, contentDescription = "Sửa")
+                    }
                     IconButton(onClick = onDelete) {
                         Icon(Icons.Outlined.Delete, contentDescription = "Xoá", tint = MaterialTheme.colorScheme.error)
                     }

@@ -153,4 +153,45 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
         e is com.google.gson.JsonParseException || e is IllegalStateException && e.message == null -> "AI trả về sai định dạng, thử lại nhé."
         else -> e.message ?: "Lỗi không xác định"
     }
+
+    val planNotes: StateFlow<String> = userPreferences.planNotes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    fun planWithNotes(notes: String) {
+        viewModelScope.launch {
+            userPreferences.savePlanNotes(notes.trim())
+            planWithAI()
+        }
+    }
+
+    /** Sửa ngày/giờ một buổi. Buổi do AI xếp sau khi sửa sẽ được khoá, lần xếp sau giữ nguyên. */
+    fun editBlock(block: ScheduleBlockEntity, day: Int, start: String, end: String): Boolean {
+        fun parse(t: String): Long? {
+            val m = Regex("^(\\d{1,2})[:h.](\\d{2})$").find(t.trim()) ?: return null
+            val h = m.groupValues[1].toInt(); val mi = m.groupValues[2].toInt()
+            if (h > 23 || mi > 59) return null
+            return Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, mi); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        }
+        val s = parse(start) ?: return false
+        val e = parse(end) ?: return false
+        if (e <= s) return false
+        viewModelScope.launch {
+            db.scheduleDao().updateBlock(
+                block.copy(
+                    dayOfWeek = day, startTime = s, endTime = e,
+                    type = if (block.type == com.smartscheduler.ai.AIPlanner.TYPE_PLAN) com.smartscheduler.ai.AIPlanner.TYPE_PLAN_LOCKED else block.type
+                )
+            )
+        }
+        return true
+    }
+
+    /** Kéo thả: dời buổi sang giờ mới, giữ nguyên độ dài. */
+    fun moveBlock(block: ScheduleBlockEntity, startMin: Int) {
+        val dur = com.smartscheduler.ai.AIPlanner.minutes(block.endTime) - com.smartscheduler.ai.AIPlanner.minutes(block.startTime)
+        fun f(m: Int) = "%02d:%02d".format(m / 60, m % 60)
+        editBlock(block, block.dayOfWeek, f(startMin), f(startMin + dur))
+    }
 }

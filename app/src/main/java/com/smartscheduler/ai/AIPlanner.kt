@@ -28,6 +28,8 @@ object AIPlanner {
 
     const val TYPE_IMPORTED = "class"
     const val TYPE_PLAN = "ai_plan"
+    /** Buổi AI xếp mà bạn đã sửa tay: được giữ nguyên khi xếp lại. */
+    const val TYPE_PLAN_LOCKED = "ai_plan_locked"
     private const val IMPORT_TAG = "[ảnh]"
 
     private val DAY_CODES = listOf("CN", "T2", "T3", "T4", "T5", "T6", "T7") // khớp dayOfWeek 0 = CN
@@ -122,6 +124,7 @@ object AIPlanner {
             val tasks = db.taskDao().getActiveTasks().first().filter { !it.isCompleted }
             require(tasks.isNotEmpty()) { "Chưa có công việc nào để xếp. Thêm việc ở mục Công việc trước." }
             val fixed = db.scheduleDao().getAllBlocks().first().filter { it.type != TYPE_PLAN }
+            val notes = prefs.planNotes.first().trim()
 
             val now = Calendar.getInstance()
             val todayIdx = now.get(Calendar.DAY_OF_WEEK) - 1
@@ -133,7 +136,8 @@ object AIPlanner {
                 val day = DAY_CODES.indexOf(code)
                 val list = fixed.filter { it.dayOfWeek == day }.sortedBy { minutes(it.startTime) }
                 "$code: " + if (list.isEmpty()) "trống" else list.joinToString(", ") {
-                    "${hm.format(Date(it.startTime))}-${hm.format(Date(it.endTime))} ${it.title}"
+                    val tag = if (it.type == TYPE_PLAN_LOCKED) " (đã xếp sẵn cho việc id=${it.taskId})" else ""
+                    "${hm.format(Date(it.startTime))}-${hm.format(Date(it.endTime))} ${it.title}$tag"
                 }
             }
             val todo = tasks.joinToString("\n") { t ->
@@ -148,13 +152,14 @@ object AIPlanner {
 
                 Việc cần xếp:
                 $todo
-
+                ${if (notes.isNotBlank()) "\nYÊU CẦU RIÊNG CỦA NGƯỜI DÙNG (quan trọng nhất, ưu tiên hơn các quy tắc dưới nếu mâu thuẫn):\n$notes\n" else ""}
                 Quy tắc:
                 - Chỉ xếp vào khoảng trống, không chồng lên lịch cố định, chừa 15 phút đi lại trước/sau buổi học.
                 - Giờ thức 06:30-23:00; ăn trưa 11:30-12:30 và ăn tối 18:00-19:00 để trống.
                 - Hôm nay chỉ xếp sau ${hm.format(now.time)}.
                 - Việc có deadline gần và ưu tiên cao xếp trước, phải xong trước deadline.
                 - Việc dài hơn 90 phút thì chia thành nhiều buổi, mỗi buổi 45-90 phút.
+                - Buổi ghi "đã xếp sẵn cho việc id=..." là người dùng tự chốt: không xếp lại, chỉ xếp phần thời gian còn thiếu của việc đó.
                 Trả JSON: {"summary":"1-2 câu tóm tắt cách xếp","items":[{"day":"T2..CN","start":"HH:mm","end":"HH:mm","taskId":số,"title":"tên ngắn","note":"lý do ngắn"}]}
                 Chỉ trả JSON.
             """.trimIndent()

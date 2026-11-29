@@ -73,6 +73,10 @@ fun ScheduleScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var showAiSheet by remember { mutableStateOf(false) }
     val status by viewModel.status.collectAsStateWithLifecycle()
+    val planNotes by viewModel.planNotes.collectAsStateWithLifecycle()
+    var showNotes by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<com.smartscheduler.data.local.entity.ScheduleBlockEntity?>(null) }
+    var dragMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
     val allBlocks by viewModel.allBlocks.collectAsStateWithLifecycle()
     val pickTimetable = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.GetContent()
@@ -103,10 +107,7 @@ fun ScheduleScreen(
                         Icon(Icons.Outlined.DocumentScanner, contentDescription = "Quét thời khoá biểu từ ảnh")
                     }
                     FilledTonalButton(
-                        onClick = {
-                            showAiSheet = true
-                            viewModel.planWithAI()
-                        },
+                        onClick = { showNotes = true },
                         modifier = Modifier.padding(end = 12.dp)
                     ) {
                         Icon(
@@ -137,6 +138,16 @@ fun ScheduleScreen(
                 onSelectDay = { viewModel.selectDay(it) },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
+            if (dayBlocks.isNotEmpty()) Row(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(selected = dragMode, onClick = { dragMode = true }, label = { Text("Kéo thả") })
+                FilterChip(selected = !dragMode, onClick = { dragMode = false }, label = { Text("Danh sách") })
+                if (dragMode) Text("Nhấn giữ rồi kéo để đổi giờ", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
 
             if (dayBlocks.isEmpty()) {
                 Box(
@@ -174,6 +185,12 @@ fun ScheduleScreen(
                     }
                 }
             } else {
+                if (dragMode) com.smartscheduler.ui.components.DayTimeline(
+                    blocks = dayBlocks,
+                    onTap = { editing = it },
+                    onMove = { b, m -> viewModel.moveBlock(b, m) },
+                    modifier = Modifier.fillMaxSize()
+                ) else
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
@@ -182,7 +199,8 @@ fun ScheduleScreen(
                     items(dayBlocks.sortedBy { com.smartscheduler.ai.AIPlanner.minutes(it.startTime) }, key = { it.id }) { block ->
                         com.smartscheduler.ui.components.BlockRow(
                             block = block,
-                            onDelete = { viewModel.deleteBlock(block) }
+                            onDelete = { viewModel.deleteBlock(block) },
+                            onEdit = { editing = block }
                         )
                     }
                 }
@@ -197,6 +215,27 @@ fun ScheduleScreen(
                 viewModel.addBlock(title, desc, type, sH, sM, eH, eM, loc, colorHex, isFixed)
                 showAddDialog = false
             }
+        )
+    }
+
+    if (showNotes) {
+        com.smartscheduler.ui.components.PlanNotesDialog(
+            initial = planNotes,
+            onDismiss = { showNotes = false },
+            onPlan = { notes ->
+                showNotes = false
+                showAiSheet = true
+                viewModel.planWithNotes(notes)
+            }
+        )
+    }
+
+    editing?.let { b ->
+        com.smartscheduler.ui.components.EditBlockDialog(
+            block = b,
+            onDismiss = { editing = null },
+            onDelete = { viewModel.deleteBlock(b) },
+            onSave = { d, st, en -> viewModel.editBlock(b, d, st, en) }
         )
     }
 
