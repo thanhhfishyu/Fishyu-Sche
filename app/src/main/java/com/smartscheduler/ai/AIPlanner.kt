@@ -46,56 +46,71 @@ object AIPlanner {
 
     // ── Quét ảnh thời khoá biểu ────────────────────────────────────────
 
+    /** Quét ảnh thời khoá biểu bằng nhận dạng chữ trên máy (ML Kit), không dùng AI, không cần mạng. */
     suspend fun importTimetable(context: Context, uri: Uri): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
-            val prefs = UserPreferences(context)
-            val key = prefs.googleAiKey.first()
-            val groqKey = prefs.groqKey.first()
-            require(key.isNotBlank() || groqKey.isNotBlank()) { "Chưa có API key. Vào Cài đặt để nhập key Gemini hoặc Groq." }
-            val image = encodeImage(context, uri)
-            val prompt = """
-                Đây là ảnh chụp thời khoá biểu của một sinh viên. Đọc TẤT CẢ các buổi học trong ảnh.
-                Trả về JSON là một mảng, mỗi phần tử:
-                {"day":"T2|T3|T4|T5|T6|T7|CN","start":"HH:mm","end":"HH:mm","title":"tên môn, bỏ mã môn trong ngoặc","room":"phòng, ngắn gọn"}
-                - Mỗi buổi một phần tử; môn học nhiều buổi thì tách riêng từng buổi.
-                - Nếu ảnh chỉ ghi ngày (ví dụ "Thứ hai, 30/11"), đổi ra T2...CN.
-                - Không đoán thêm buổi không có trong ảnh. Không giải thích, chỉ trả JSON.
-            """.trimIndent()
-            // Ưu tiên Groq (ổn định hơn Gemini bản free), lỗi thì thử Gemini. Hai bên đều lỗi thì báo cả hai.
-            val errors = mutableListOf<String>()
-            var raw: String? = null
-            if (groqKey.isNotBlank()) {
-                GroqProvider(groqKey).generateWithImage(prompt, image)
-                    .onSuccess { raw = it }.onFailure { errors += "Groq: " + describe(it) }
+            val lines = ocrLines(context, uri)
+            val sessions = TimetableParser.parse(lines)
+            require(sessions.isNotEmpty()) {
+                "Không tìm thấy buổi học nào. Hãy chụp màn hình thời khoá biểu (bảng tuần trên qldt hoặc danh sách trong app PTIT), để rõ chữ thứ và giờ học."
             }
-            if (raw == null && key.isNotBlank()) {
-                GoogleAIProvider(key).generateWithImage(prompt, image, json = true)
-                    .onSuccess { raw = it }.onFailure { errors += "Gemini: " + describe(it) }
-            }
-            if (raw == null) throw IllegalStateException(errors.joinToString("\n"))
-            val slots = parseSlots(raw!!).filter { it.day in DAY_CODES && it.start != null && it.end != null }
-            require(slots.isNotEmpty()) { "Không đọc được buổi học nào trong ảnh. Thử ảnh rõ hơn, chụp cả tuần." }
-
             val dao = AppDatabase.getInstance(context).scheduleDao()
             // Quét lại thì thay lịch đã quét lần trước, giữ nguyên lịch bạn tự thêm.
             dao.deleteImported("%$IMPORT_TAG%")
-            slots.distinctBy { Triple(it.day, it.start, it.title) }.forEach { s ->
+            sessions.forEach { s ->
                 dao.insertBlock(
                     ScheduleBlockEntity(
-                        title = s.title?.trim().orEmpty().ifBlank { "Lớp học" },
+                        title = s.title.ifBlank { "Lớp học" },
                         description = IMPORT_TAG,
-                        startTime = timeToday(s.start!!),
-                        endTime = timeToday(s.end!!),
-                        dayOfWeek = DAY_CODES.indexOf(s.day),
+                        startTime = timeToday(s.start),
+                        endTime = timeToday(s.end),
+                        dayOfWeek = s.day,
                         type = TYPE_IMPORTED,
                         color = "#0077B6",
-                        location = s.room?.trim().orEmpty(),
+                        location = s.room,
                         isFixed = true
                     )
                 )
             }
-            slots.size
+            sessions.size
         }
+    }
+
+    private suspend fun ocrLines(context: Context, uri: Uri): List<TimetableParser.Line> {
+        val image = com.google.mlkit.vision.common.InputImage.fromFilePath(context, uri)
+        val recognizer = com.google.mlkit.vision.text.TextRecognition.getClient(
+            com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS
+        )
+        val text = kotlinx.coroutines.suspendCancellableCoroutine<com.google.mlkit.vision.text.Text> { cont ->
+            recognizer.process(image)
+                .addOnSuccessListener { cont.resume(it) {} }
+                .addOnFailureListener { cont.resumeWith(Result.failure(it)) }
+        }
+        recognizer.close()
+        val out = mutableListOf<TimetableParser.Line>()
+        for (block in text.textBlocks) for (line in block.lines) {
+            val box = line.boundingBox ?: continue
+            // Hàng tiêu đề bảng tuần đôi khi bị đọc liền thành một dòng ("Thứ 2 (30/11) Thứ 3 (01/12)"): tách theo từng chữ "Thứ".
+            val heads = Regex("thu\\s*[2-7]").findAll(TimetableParser.fold(line.text)).count()
+            if (heads >= 2) {
+                var cur = mutableListOf<com.google.mlkit.vision.text.Text.Element>()
+                val groups = mutableListOf<List<com.google.mlkit.vision.text.Text.Element>>()
+                for (el in line.elements) {
+                    if (TimetableParser.fold(el.text) == "thu" && cur.isNotEmpty()) { groups += cur; cur = mutableListOf() }
+                    cur += el
+                }
+                if (cur.isNotEmpty()) groups += cur
+                for (g in groups) {
+                    val rs = g.mapNotNull { it.boundingBox }
+                    if (rs.isEmpty()) continue
+                    out += TimetableParser.Line(g.joinToString(" ") { it.text },
+                        rs.minOf { it.left }, rs.minOf { it.top }, rs.maxOf { it.right }, rs.maxOf { it.bottom })
+                }
+            } else {
+                out += TimetableParser.Line(line.text, box.left, box.top, box.right, box.bottom)
+            }
+        }
+        return out
     }
 
     // ── AI xếp công việc vào lịch ─────────────────────────────────────

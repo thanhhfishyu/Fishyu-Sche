@@ -29,6 +29,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Tải sẵn bộ nhận dạng chữ (qua Google Play Services) ngay khi cài app -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr" />
+
         <receiver
             android:name=".notification.ReminderReceiver"
             android:exported="false" />

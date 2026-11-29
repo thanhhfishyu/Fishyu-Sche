@@ -12,8 +12,8 @@ android {
         applicationId = "com.fishyu.sche"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.4"
+        versionCode = 8
+        versionName = "1.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -116,6 +116,11 @@ dependencies {
 
     // Activity Compose
     implementation("androidx.activity:activity-compose:1.8.2")
+
+    testImplementation("junit:junit:4.13.2")
+
+    // Nhận dạng chữ ngay trên máy (quét thời khoá biểu, không cần mạng)
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
 
     // Palette
     implementation("androidx.palette:palette-ktx:1.0.0")

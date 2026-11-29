@@ -126,7 +126,7 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
             _isLoading.value = true
             _status.value = ""
             com.smartscheduler.ai.AIPlanner.importTimetable(getApplication(), uri)
-                .onSuccess { _status.value = "### Đã quét xong\nThêm **$it buổi học** vào lịch cố định. Lịch tự thêm của bạn vẫn giữ nguyên." }
+                .onSuccess { _status.value = "### Đã quét xong\nThêm **$it buổi học** vào lịch cố định (đọc chữ trên máy, không dùng AI). Lịch tự thêm của bạn vẫn giữ nguyên. Kiểm tra lại từng ngày ở dải tuần phía trên." }
                 .onFailure { _status.value = "⚠️ " + friendly(it) }
             _isLoading.value = false
         }
