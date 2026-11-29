@@ -131,7 +131,7 @@ fun RemindersScreen(
                         if (isAiLoading) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                         } else {
-                            Text(text = aiSuggestions, style = MaterialTheme.typography.bodyMedium)
+                            com.smartscheduler.ui.components.MarkdownText(aiSuggestions)
                         }
                     }
                 }

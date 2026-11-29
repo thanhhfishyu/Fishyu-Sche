@@ -113,4 +113,42 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
             }
         }
     }
+
+    val allBlocks: StateFlow<List<ScheduleBlockEntity>> = scheduleRepository.getAllBlocks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Kết quả gần nhất của quét ảnh / AI xếp lịch, hiện trong bảng dưới. */
+    private val _status = MutableStateFlow("")
+    val status: StateFlow<String> = _status.asStateFlow()
+
+    fun importFromImage(uri: android.net.Uri) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            _status.value = ""
+            com.smartscheduler.ai.AIPlanner.importTimetable(getApplication(), uri)
+                .onSuccess { _status.value = "### Đã quét xong\nThêm **$it buổi học** vào lịch cố định. Lịch tự thêm của bạn vẫn giữ nguyên." }
+                .onFailure { _status.value = "⚠️ " + friendly(it) }
+            _isLoading.value = false
+        }
+    }
+
+    fun planWithAI() {
+        viewModelScope.launch {
+            _isLoading.value = true
+            _status.value = ""
+            com.smartscheduler.ai.AIPlanner.planTasks(getApplication())
+                .onSuccess { _status.value = "### Đã xếp ${it.count} buổi làm việc\n${it.summary}\n\nCác buổi màu **san hô** trên lịch là do AI xếp. Bấm vào từng buổi để xem lý do." }
+                .onFailure { _status.value = "⚠️ " + friendly(it) }
+            _isLoading.value = false
+        }
+    }
+
+    private fun friendly(e: Throwable): String = when {
+        e is retrofit2.HttpException && e.code() == 429 -> "Hết lượt miễn phí, thử lại sau ít phút."
+        e is retrofit2.HttpException && e.code() in 400..403 -> "Key không đúng hoặc model không hỗ trợ."
+        e is retrofit2.HttpException -> "Máy chủ AI báo lỗi ${e.code()}."
+        e is java.io.IOException -> "Không kết nối được mạng."
+        e is com.google.gson.JsonParseException || e is IllegalStateException && e.message == null -> "AI trả về sai định dạng, thử lại nhé."
+        else -> e.message ?: "Lỗi không xác định"
+    }
 }

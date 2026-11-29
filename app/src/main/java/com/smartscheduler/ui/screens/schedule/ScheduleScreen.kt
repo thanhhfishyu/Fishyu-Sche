@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,6 +72,16 @@ fun ScheduleScreen(
 
     var showAddDialog by remember { mutableStateOf(false) }
     var showAiSheet by remember { mutableStateOf(false) }
+    val status by viewModel.status.collectAsStateWithLifecycle()
+    val allBlocks by viewModel.allBlocks.collectAsStateWithLifecycle()
+    val pickTimetable = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            showAiSheet = true
+            viewModel.importFromImage(uri)
+        }
+    }
 
     // 1=Mon .. 6=Sat, 0=Sun
     val days = listOf(
@@ -88,10 +99,13 @@ fun ScheduleScreen(
             TopAppBar(
                 title = { Text("Thời gian biểu", fontWeight = FontWeight.Bold) },
                 actions = {
+                    androidx.compose.material3.IconButton(onClick = { pickTimetable.launch("image/*") }) {
+                        Icon(Icons.Outlined.DocumentScanner, contentDescription = "Quét thời khoá biểu từ ảnh")
+                    }
                     FilledTonalButton(
                         onClick = {
                             showAiSheet = true
-                            viewModel.requestAISuggestion()
+                            viewModel.planWithAI()
                         },
                         modifier = Modifier.padding(end = 12.dp)
                     ) {
@@ -101,7 +115,7 @@ fun ScheduleScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("AI Gợi ý")
+                        Text("AI xếp lịch")
                     }
                 }
             )
@@ -117,21 +131,12 @@ fun ScheduleScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                days.forEach { (dayIndex, label) ->
-                    FilterChip(
-                        selected = selectedDay == dayIndex,
-                        onClick = { viewModel.selectDay(dayIndex) },
-                        label = { Text(label, fontWeight = FontWeight.Medium) }
-                    )
-                }
-            }
+            com.smartscheduler.ui.components.WeekOverview(
+                blocks = allBlocks,
+                selectedDay = selectedDay,
+                onSelectDay = { viewModel.selectDay(it) },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
 
             if (dayBlocks.isEmpty()) {
                 Box(
@@ -155,20 +160,27 @@ fun ScheduleScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Nhấn + để thêm lịch học/làm hoặc dùng \"AI Gợi ý\" để tối ưu thời gian.",
+                            text = "Quét ảnh thời khoá biểu để có lịch học, rồi bấm \"AI xếp lịch\" để xếp các việc ở mục Công việc vào chỗ trống.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        FilledTonalButton(onClick = { pickTimetable.launch("image/*") }) {
+                            Icon(Icons.Outlined.DocumentScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Quét thời khoá biểu từ ảnh")
+                        }
                     }
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(dayBlocks, key = { it.id }) { block ->
-                        ScheduleCard(
+                    items(dayBlocks.sortedBy { com.smartscheduler.ai.AIPlanner.minutes(it.startTime) }, key = { it.id }) { block ->
+                        com.smartscheduler.ui.components.BlockRow(
                             block = block,
                             onDelete = { viewModel.deleteBlock(block) }
                         )
@@ -204,7 +216,7 @@ fun ScheduleScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Đề xuất lịch trình từ AI",
+                        text = "Trợ lý lịch",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -222,13 +234,10 @@ fun ScheduleScreen(
                     ) {
                         CircularProgressIndicator()
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text("AI đang sắp xếp lịch tối ưu cho bạn...")
+                        Text("AI đang làm việc, đợi chút nhé...")
                     }
                 } else {
-                    Text(
-                        text = aiSuggestion.ifBlank { "Đang chờ phản hồi..." },
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+                    com.smartscheduler.ui.components.MarkdownText(status.ifBlank { "Đang chờ phản hồi..." })
                 }
 
                 Spacer(modifier = Modifier.height(28.dp))

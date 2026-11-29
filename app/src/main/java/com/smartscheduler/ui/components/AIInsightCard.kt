@@ -114,11 +114,7 @@ fun AIInsightCard(
                     }
 
                     else -> {
-                        Text(
-                            text = insight,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                        MarkdownText(insight, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                 }
             }

@@ -78,4 +78,22 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
             taskRepository.deleteTask(task)
         }
     }
+
+    private val _planning = MutableStateFlow(false)
+    val planning: StateFlow<Boolean> = _planning.asStateFlow()
+
+    /** Cho AI xếp toàn bộ việc chưa xong vào chỗ trống trong lịch 7 ngày tới. */
+    fun planWithAI() {
+        if (_planning.value) return
+        viewModelScope.launch {
+            _planning.value = true
+            val ctx = getApplication<Application>()
+            val msg = com.smartscheduler.ai.AIPlanner.planTasks(ctx).fold(
+                onSuccess = { "Đã xếp ${it.count} buổi vào Lịch trình (màu san hô)" },
+                onFailure = { it.message ?: "AI chưa xếp được, thử lại nhé" }
+            )
+            android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show()
+            _planning.value = false
+        }
+    }
 }

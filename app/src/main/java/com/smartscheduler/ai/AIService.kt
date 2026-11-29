@@ -91,7 +91,10 @@ Hãy đóng vai cố vấn quản lý thời gian cho sinh viên đại học v�
 Hãy:
 1. Nhận xét ngắn gọn về tình trạng cân bằng học tập - làm việc - cá nhân.
 2. Cảnh báo nếu có nguy cơ quá tải hoặc trễ deadline.
-3. Đưa ra 3 gợi ý hành động cụ thể ngay hôm nay bằng tiếng Việt.
+3. Đưa ra 3 gợi ý hành động cụ thể ngay hôm nay.
+Trình bày bằng Markdown tiếng Việt, NGẮN (tối đa 120 chữ):
+- Một bảng 2 cột | Chỉ số | Nhận xét | cho phần 1 và 2.
+- Phần 3 là danh sách 3 dòng, mỗi dòng một hành động, không giải thích dài.
 """.trimIndent()
 
         return provider.generateResponse(prompt)
@@ -111,7 +114,7 @@ Hiện tại là $currentHour giờ. Người dùng là sinh viên đại học 
 Các nhắc nhở hiện có: $existing.
 
 Hãy gợi ý 4 nhắc nhở nhanh hữu ích, thiết thực cho khung giờ hiện tại (ví dụ: uống nước, mang ô nếu ra ngoài, cho thú cưng ăn, nghỉ mắt 5 phút, chuẩn bị tài liệu cho buổi học tới, ngủ sớm...).
-Trả lời bằng tiếng Việt, mỗi gợi ý 1 dòng ngắn gọn có emoji ở đầu.
+Trả lời bằng tiếng Việt, dạng danh sách Markdown, mỗi gợi ý 1 dòng ngắn (dưới 12 chữ) có emoji ở đầu.
 """.trimIndent()
 
         return provider.generateResponse(prompt)

@@ -1,5 +1,7 @@
 package com.smartscheduler.ui.screens.tasks
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,6 +78,17 @@ fun TasksScreen(
             TopAppBar(
                 title = { Text("Công việc & Deadline", fontWeight = FontWeight.Bold) },
                 actions = {
+                    val planning by viewModel.planning.collectAsStateWithLifecycle()
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = { viewModel.planWithAI() },
+                        enabled = !planning,
+                        modifier = Modifier.padding(end = 4.dp)
+                    ) {
+                        Icon(androidx.compose.material.icons.Icons.Filled.AutoAwesome, contentDescription = null,
+                            modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(if (planning) "Đang xếp..." else "Xếp vào lịch")
+                    }
                     Box {
                         IconButton(onClick = { sortMenuExpanded = true }) {
                             Icon(Icons.Outlined.Sort, contentDescription = "Sắp xếp")

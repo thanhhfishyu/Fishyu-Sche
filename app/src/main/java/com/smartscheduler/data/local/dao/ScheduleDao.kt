@@ -35,4 +35,10 @@ interface ScheduleDao {
 
     @Query("SELECT * FROM schedule_blocks WHERE isFixed = 1 ORDER BY startTime ASC")
     fun getFixedBlocks(): Flow<List<ScheduleBlockEntity>>
+
+    @Query("DELETE FROM schedule_blocks WHERE type = :type")
+    suspend fun deleteByType(type: String)
+
+    @Query("DELETE FROM schedule_blocks WHERE description LIKE :tag")
+    suspend fun deleteImported(tag: String)
 }

@@ -10,7 +10,18 @@ import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
 
 data class GeminiRequest(
-    val contents: List<GeminiContent>
+    val contents: List<GeminiContent>,
+    val generationConfig: GeminiGenConfig? = null
+)
+
+data class GeminiGenConfig(
+    val responseMimeType: String? = null,
+    val temperature: Double? = null
+)
+
+data class GeminiInline(
+    val mime_type: String,
+    val data: String
 )
 
 data class GeminiContent(
@@ -18,7 +29,8 @@ data class GeminiContent(
 )
 
 data class GeminiPart(
-    val text: String
+    val text: String? = null,
+    val inline_data: GeminiInline? = null
 )
 
 data class GeminiResponse(
@@ -85,6 +97,35 @@ class GoogleAIProvider(private val apiKey: String) : AIProvider {
                 val errMsg = response.error?.message ?: "Không nhận được phản hồi từ Google AI"
                 Result.failure(Exception(errMsg))
             }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /** Gửi prompt kèm ảnh (base64), có thể yêu cầu Gemini trả JSON thuần. */
+    suspend fun generateWithImage(
+        prompt: String,
+        imageBase64: String?,
+        mimeType: String = "image/jpeg",
+        json: Boolean = false
+    ): Result<String> {
+        if (!isConfigured()) {
+            return Result.failure(IllegalStateException("Cần Google AI key để dùng tính năng này"))
+        }
+        return try {
+            val parts = buildList {
+                if (imageBase64 != null) add(GeminiPart(inline_data = GeminiInline(mimeType, imageBase64)))
+                add(GeminiPart(text = prompt))
+            }
+            val request = GeminiRequest(
+                contents = listOf(GeminiContent(parts = parts)),
+                generationConfig = if (json) GeminiGenConfig(responseMimeType = "application/json", temperature = 0.2) else null
+            )
+            val response = api.generateContent(apiKey.trim(), request)
+            val text = response.candidates?.firstOrNull()?.content?.parts
+                ?.mapNotNull { it.text }?.joinToString("")
+            if (!text.isNullOrBlank()) Result.success(text.trim())
+            else Result.failure(Exception(response.error?.message ?: "Không nhận được phản hồi từ Google AI"))
         } catch (e: Exception) {
             Result.failure(e)
         }
