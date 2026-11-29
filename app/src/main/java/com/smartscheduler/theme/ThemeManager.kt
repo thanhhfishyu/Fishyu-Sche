@@ -40,9 +40,10 @@ object ThemeManager {
             // Ảnh chụp điện thoại giải nén ra có thể vài chục MB; đọc kích thước trước rồi thu nhỏ
             // còn khoảng 256px, Palette chỉ cần ảnh nhỏ.
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(imageUri)?.use {
+            // decodeStream với inJustDecodeBounds luôn trả null, chỉ điền kích thước vào bounds.
+            (context.contentResolver.openInputStream(imageUri) ?: return@withContext null).use {
                 BitmapFactory.decodeStream(it, null, bounds)
-            } ?: return@withContext null
+            }
             var sample = 1
             while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 256) sample *= 2
             val opts = BitmapFactory.Options().apply { inSampleSize = sample }

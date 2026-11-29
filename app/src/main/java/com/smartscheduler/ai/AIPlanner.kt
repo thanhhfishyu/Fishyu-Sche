@@ -50,7 +50,8 @@ object AIPlanner {
         runCatching {
             val prefs = UserPreferences(context)
             val key = prefs.googleAiKey.first()
-            require(key.isNotBlank()) { "Quét ảnh cần Google AI key (Gemini đọc được ảnh). Vào Cài đặt để nhập key." }
+            val groqKey = prefs.groqKey.first()
+            require(key.isNotBlank() || groqKey.isNotBlank()) { "Chưa có API key. Vào Cài đặt để nhập key Gemini hoặc Groq." }
             val image = encodeImage(context, uri)
             val prompt = """
                 Đây là ảnh chụp thời khoá biểu của một sinh viên. Đọc TẤT CẢ các buổi học trong ảnh.
@@ -60,7 +61,12 @@ object AIPlanner {
                 - Nếu ảnh chỉ ghi ngày (ví dụ "Thứ hai, 30/11"), đổi ra T2...CN.
                 - Không đoán thêm buổi không có trong ảnh. Không giải thích, chỉ trả JSON.
             """.trimIndent()
-            val raw = GoogleAIProvider(key).generateWithImage(prompt, image, json = true).getOrThrow()
+            val gemini = if (key.isNotBlank()) GoogleAIProvider(key).generateWithImage(prompt, image, json = true) else null
+            val raw = if (gemini?.isSuccess == true) gemini.getOrThrow()
+            else if (groqKey.isNotBlank()) GroqProvider(groqKey).generateWithImage(prompt, image).getOrElse { e ->
+                throw gemini?.exceptionOrNull() ?: e
+            }
+            else gemini!!.getOrThrow()
             val slots = parseSlots(raw).filter { it.day in DAY_CODES && it.start != null && it.end != null }
             require(slots.isNotEmpty()) { "Không đọc được buổi học nào trong ảnh. Thử ảnh rõ hơn, chụp cả tuần." }
 
@@ -132,12 +138,25 @@ object AIPlanner {
                 Chỉ trả JSON.
             """.trimIndent()
 
-            val provider = AIService.createProvider(
-                prefs.preferredAiProvider.first(), prefs.googleAiKey.first(), prefs.groqKey.first()
-            )
-            require(provider.isConfigured()) { "Chưa có API key. Vào Cài đặt để nhập key." }
-            val raw = if (provider is GoogleAIProvider) provider.generateWithImage(prompt, null, json = true).getOrThrow()
-            else provider.generateResponse(prompt).getOrThrow()
+            val gKey = prefs.googleAiKey.first()
+            val qKey = prefs.groqKey.first()
+            require(gKey.isNotBlank() || qKey.isNotBlank()) { "Chưa có API key. Vào Cài đặt để nhập key." }
+            // Thử nhà cung cấp bạn chọn trước, lỗi thì thử cái còn lại.
+            val preferGroq = prefs.preferredAiProvider.first() == "groq"
+            val tries = buildList<suspend () -> Result<String>> {
+                val gemini: suspend () -> Result<String> = { GoogleAIProvider(gKey).generateWithImage(prompt, null, json = true) }
+                val groq: suspend () -> Result<String> = { GroqProvider(qKey).generateResponse(prompt) }
+                if (preferGroq) { if (qKey.isNotBlank()) add(groq); if (gKey.isNotBlank()) add(gemini) }
+                else { if (gKey.isNotBlank()) add(gemini); if (qKey.isNotBlank()) add(groq) }
+            }
+            var firstError: Throwable? = null
+            var raw: String? = null
+            for (t in tries) {
+                val r = t()
+                if (r.isSuccess) { raw = r.getOrThrow(); break }
+                if (firstError == null) firstError = r.exceptionOrNull()
+            }
+            if (raw == null) throw firstError ?: IllegalStateException("AI không trả lời")
 
             val obj = @Suppress("DEPRECATION") JsonParser().parse(extractJson(raw, '{', '}')).asJsonObject
             val summary = obj.get("summary")?.asString.orEmpty()

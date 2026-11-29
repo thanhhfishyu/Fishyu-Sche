@@ -147,7 +147,9 @@ class ScheduleViewModel(application: Application) : AndroidViewModel(application
         e is retrofit2.HttpException && e.code() == 429 -> "Hết lượt miễn phí, thử lại sau ít phút."
         e is retrofit2.HttpException && e.code() in 400..403 -> "Key không đúng hoặc model không hỗ trợ."
         e is retrofit2.HttpException -> "Máy chủ AI báo lỗi ${e.code()}."
-        e is java.io.IOException -> "Không kết nối được mạng."
+        e is java.net.SocketTimeoutException || e is java.io.InterruptedIOException -> "AI trả lời quá lâu (hết thời gian chờ), thử lại nhé."
+        e is java.net.UnknownHostException -> "Không kết nối được mạng."
+        e is java.io.IOException -> "Lỗi kết nối: ${e.javaClass.simpleName} ${e.message.orEmpty()}".trim()
         e is com.google.gson.JsonParseException || e is IllegalStateException && e.message == null -> "AI trả về sai định dạng, thử lại nhé."
         else -> e.message ?: "Lỗi không xác định"
     }

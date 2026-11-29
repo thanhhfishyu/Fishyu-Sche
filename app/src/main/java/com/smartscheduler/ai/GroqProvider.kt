@@ -37,7 +37,23 @@ data class GroqError(
 data class GroqModel(val id: String = "", val active: Boolean? = true)
 data class GroqModelList(val data: List<GroqModel>? = null)
 
+data class GroqImageUrl(val url: String)
+data class GroqPart(val type: String, val text: String? = null, val image_url: GroqImageUrl? = null)
+data class GroqVisionMessage(val role: String, val content: List<GroqPart>)
+data class GroqVisionRequest(
+    val model: String,
+    val messages: List<GroqVisionMessage>,
+    val temperature: Double = 0.2,
+    val max_tokens: Int = 4096
+)
+
 interface GroqApi {
+    @POST("openai/v1/chat/completions")
+    suspend fun createVisionCompletion(
+        @Header("Authorization") authorization: String,
+        @Body request: GroqVisionRequest
+    ): GroqResponse
+
     @retrofit2.http.GET("openai/v1/models")
     suspend fun listModels(@Header("Authorization") authorization: String): GroqModelList
 
@@ -61,7 +77,8 @@ class GroqProvider(private val apiKey: String) : AIProvider {
         val client = OkHttpClient.Builder()
             .addInterceptor(logging)
             .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
+            .readTimeout(150, TimeUnit.SECONDS)
+            .callTimeout(180, TimeUnit.SECONDS)
             .build()
 
         Retrofit.Builder()
@@ -101,6 +118,31 @@ class GroqProvider(private val apiKey: String) : AIProvider {
                 val errMsg = response.error?.message ?: "Không nhận được phản hồi từ Groq"
                 Result.failure(Exception(errMsg))
             }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /** Gửi ảnh (base64 JPEG) cho model đọc được ảnh của Groq (Llama 4 Scout / Maverick). */
+    suspend fun generateWithImage(prompt: String, imageBase64: String): Result<String> {
+        if (!isConfigured()) return Result.failure(IllegalStateException("Groq API key chưa được cấu hình"))
+        return try {
+            val auth = "Bearer ${apiKey.trim()}"
+            val ids = api.listModels(auth).data.orEmpty().filter { it.active != false }.map { it.id }
+            val model = ids.firstOrNull { "scout" in it } ?: ids.firstOrNull { "maverick" in it }
+                ?: ids.firstOrNull { "vision" in it }
+                ?: return Result.failure(IllegalStateException("Groq hiện không có model đọc được ảnh"))
+            val msg = GroqVisionMessage(
+                "user",
+                listOf(
+                    GroqPart("text", text = prompt),
+                    GroqPart("image_url", image_url = GroqImageUrl("data:image/jpeg;base64,$imageBase64"))
+                )
+            )
+            val res = api.createVisionCompletion(auth, GroqVisionRequest(model, listOf(msg)))
+            val text = res.choices?.firstOrNull()?.message?.content
+            if (!text.isNullOrBlank()) Result.success(text.trim())
+            else Result.failure(Exception(res.error?.message ?: "Groq không trả lời"))
         } catch (e: Exception) {
             Result.failure(e)
         }

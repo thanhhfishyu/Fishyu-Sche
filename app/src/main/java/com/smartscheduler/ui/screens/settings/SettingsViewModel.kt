@@ -126,7 +126,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         e is retrofit2.HttpException && e.code() == 404 -> "Không tìm thấy model AI, hãy cập nhật app."
         e is retrofit2.HttpException && e.code() == 429 -> "Đã hết lượt miễn phí, thử lại sau ít phút."
         e is retrofit2.HttpException -> "Máy chủ AI báo lỗi ${e.code()}, thử lại sau."
-        e is java.io.IOException -> "Không kết nối được mạng."
+        e is java.net.SocketTimeoutException || e is java.io.InterruptedIOException -> "AI trả lời quá lâu (hết thời gian chờ), thử lại nhé."
+        e is java.net.UnknownHostException -> "Không kết nối được mạng."
+        e is java.io.IOException -> "Lỗi kết nối: ${e.javaClass.simpleName} ${e.message.orEmpty()}".trim()
         else -> e.message ?: "Lỗi không xác định"
     }
 }
