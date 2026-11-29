@@ -24,6 +24,9 @@ class UserPreferences(private val context: Context) {
         val DEADLINE_REMINDER_MINUTES = intPreferencesKey("deadline_reminder_minutes")
         val PREFERRED_AI_PROVIDER = stringPreferencesKey("preferred_ai_provider")
         val USER_NAME = stringPreferencesKey("user_name")
+        val THEME_ACCENT = intPreferencesKey("theme_accent")       // 0 = lấy từ ảnh / mặc định
+        val THEME_DIM = intPreferencesKey("theme_dim")             // độ tối phủ lên ảnh, 0..80 (%)
+        val THEME_SCOPE = stringPreferencesKey("theme_scope")      // "all" | "header"
     }
 
     val googleAiKey: Flow<String> = context.dataStore.data.map { preferences ->
@@ -105,4 +108,12 @@ class UserPreferences(private val context: Context) {
             preferences[USER_NAME] = name
         }
     }
+
+    val themeAccent: Flow<Int> = context.dataStore.data.map { it[THEME_ACCENT] ?: 0 }
+    val themeDim: Flow<Int> = context.dataStore.data.map { it[THEME_DIM] ?: 35 }
+    val themeScope: Flow<String> = context.dataStore.data.map { it[THEME_SCOPE] ?: "all" }
+
+    suspend fun saveThemeAccent(argb: Int) { context.dataStore.edit { it[THEME_ACCENT] = argb } }
+    suspend fun saveThemeDim(percent: Int) { context.dataStore.edit { it[THEME_DIM] = percent } }
+    suspend fun saveThemeScope(scope: String) { context.dataStore.edit { it[THEME_SCOPE] = scope } }
 }

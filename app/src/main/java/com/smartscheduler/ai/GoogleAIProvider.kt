@@ -47,8 +47,9 @@ data class GeminiError(
 )
 
 interface GoogleAIApi {
-    @POST("v1beta/models/gemini-flash-latest:generateContent")
+    @POST("v1beta/models/{model}:generateContent")
     suspend fun generateContent(
+        @retrofit2.http.Path("model", encoded = true) model: String,
         @Query("key") apiKey: String,
         @Body request: GeminiRequest
     ): GeminiResponse
@@ -85,7 +86,7 @@ class GoogleAIProvider(private val apiKey: String) : AIProvider {
             val request = GeminiRequest(
                 contents = listOf(GeminiContent(parts = listOf(GeminiPart(text = prompt))))
             )
-            val response = api.generateContent(apiKey.trim(), request)
+            val response = callWithRetry(request)
             val text = response.candidates
                 ?.firstOrNull()
                 ?.content
@@ -122,7 +123,7 @@ class GoogleAIProvider(private val apiKey: String) : AIProvider {
                 contents = listOf(GeminiContent(parts = parts)),
                 generationConfig = if (json) GeminiGenConfig(responseMimeType = "application/json", temperature = 0.2) else null
             )
-            val response = api.generateContent(apiKey.trim(), request)
+            val response = callWithRetry(request)
             val text = response.candidates?.firstOrNull()?.content?.parts
                 ?.mapNotNull { it.text }?.joinToString("")
             if (!text.isNullOrBlank()) Result.success(text.trim())
@@ -130,5 +131,26 @@ class GoogleAIProvider(private val apiKey: String) : AIProvider {
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    /**
+     * Bản free của Gemini hay báo 503 (quá tải) / 429 (quá nhanh). Đợi rồi thử lại,
+     * vẫn lỗi thì chuyển sang model nhẹ hơn.
+     */
+    private suspend fun callWithRetry(request: GeminiRequest): GeminiResponse {
+        var last: Exception? = null
+        for (model in listOf("gemini-flash-latest", "gemini-flash-lite-latest")) {
+            for (wait in listOf(0L, 2_000L, 5_000L)) {
+                if (wait > 0) kotlinx.coroutines.delay(wait)
+                try {
+                    return api.generateContent(model, apiKey.trim(), request)
+                } catch (e: retrofit2.HttpException) {
+                    last = e
+                    if (e.code() == 404) break               // model không có: sang model khác
+                    if (e.code() !in listOf(429, 500, 503)) throw e  // lỗi key/yêu cầu: thử lại vô ích
+                }
+            }
+        }
+        throw last ?: IllegalStateException("Gemini không trả lời")
     }
 }

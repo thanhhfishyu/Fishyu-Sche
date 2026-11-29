@@ -307,6 +307,8 @@ fun SettingsScreen(
                                 }
                             }
                         }
+
+                        ThemeCustomizer(viewModel, extractedColors, showImageOptions = selectedTheme == "custom" && customImageUri.isNotBlank())
                     }
                 }
             }
@@ -392,7 +394,7 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Phiên bản 1.3.1. Thời gian biểu cho sinh viên, bơi qua deadline nhẹ nhàng hơn.",
+                            text = "Phiên bản 1.4. Thời gian biểu cho sinh viên, bơi qua deadline nhẹ nhàng hơn.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

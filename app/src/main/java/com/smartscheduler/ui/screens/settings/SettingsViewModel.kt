@@ -131,4 +131,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         e is java.io.IOException -> "Lỗi kết nối: ${e.javaClass.simpleName} ${e.message.orEmpty()}".trim()
         else -> e.message ?: "Lỗi không xác định"
     }
+
+    val themeAccent: StateFlow<Int> = prefs.themeAccent.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    val themeDim: StateFlow<Int> = prefs.themeDim.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 35)
+    val themeScope: StateFlow<String> = prefs.themeScope.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "all")
+    fun saveThemeAccent(argb: Int) { viewModelScope.launch { prefs.saveThemeAccent(argb) } }
+    fun saveThemeDim(p: Int) { viewModelScope.launch { prefs.saveThemeDim(p) } }
+    fun saveThemeScope(s: String) { viewModelScope.launch { prefs.saveThemeScope(s) } }
 }

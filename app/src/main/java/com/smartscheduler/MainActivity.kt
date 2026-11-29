@@ -86,6 +86,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val accentArgb by userPreferences.themeAccent.collectAsStateWithLifecycle(initialValue = 0)
+            val dimPercent by userPreferences.themeDim.collectAsStateWithLifecycle(initialValue = 35)
+            val themeScope by userPreferences.themeScope.collectAsStateWithLifecycle(initialValue = "all")
             val isDarkTheme = when (selectedTheme) {
                 "dark" -> true
                 "light" -> false
@@ -94,14 +97,16 @@ class MainActivity : ComponentActivity() {
 
             SmartSchedulerTheme(
                 darkTheme = isDarkTheme,
-                customColors = customColors
+                customColors = customColors,
+                accent = if (accentArgb != 0) Color(accentArgb) else null,
+                imageAsBackground = themeScope == "all"
             ) {
               val themeImage = if (customColors != null && customImageUri.isNotBlank()) Uri.parse(customImageUri) else null
               CompositionLocalProvider(LocalThemeImage provides themeImage) {
               Box(modifier = Modifier.fillMaxSize().background(
-                  if (themeImage != null) Color.Black else MaterialTheme.colorScheme.background
+                  if (themeImage != null && themeScope == "all") Color.Black else MaterialTheme.colorScheme.background
               )) {
-                if (themeImage != null) {
+                if (themeImage != null && themeScope == "all") {
                     // Ảnh theme làm nền toàn app, phủ một lớp mờ để chữ trên thẻ vẫn rõ.
                     AsyncImage(
                         model = themeImage,
@@ -111,8 +116,8 @@ class MainActivity : ComponentActivity() {
                     )
                     Box(
                         Modifier.fillMaxSize().background(
-                            if (customColors?.isDark != false) Color.Black.copy(alpha = 0.35f)
-                            else Color.White.copy(alpha = 0.30f)
+                            if (customColors?.isDark != false) Color.Black.copy(alpha = dimPercent / 100f)
+                            else Color.White.copy(alpha = dimPercent / 100f)
                         )
                     )
                 }

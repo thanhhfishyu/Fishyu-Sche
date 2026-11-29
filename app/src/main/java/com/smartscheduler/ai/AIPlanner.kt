@@ -61,13 +61,19 @@ object AIPlanner {
                 - Nếu ảnh chỉ ghi ngày (ví dụ "Thứ hai, 30/11"), đổi ra T2...CN.
                 - Không đoán thêm buổi không có trong ảnh. Không giải thích, chỉ trả JSON.
             """.trimIndent()
-            val gemini = if (key.isNotBlank()) GoogleAIProvider(key).generateWithImage(prompt, image, json = true) else null
-            val raw = if (gemini?.isSuccess == true) gemini.getOrThrow()
-            else if (groqKey.isNotBlank()) GroqProvider(groqKey).generateWithImage(prompt, image).getOrElse { e ->
-                throw gemini?.exceptionOrNull() ?: e
+            // Ưu tiên Groq (ổn định hơn Gemini bản free), lỗi thì thử Gemini. Hai bên đều lỗi thì báo cả hai.
+            val errors = mutableListOf<String>()
+            var raw: String? = null
+            if (groqKey.isNotBlank()) {
+                GroqProvider(groqKey).generateWithImage(prompt, image)
+                    .onSuccess { raw = it }.onFailure { errors += "Groq: " + describe(it) }
             }
-            else gemini!!.getOrThrow()
-            val slots = parseSlots(raw).filter { it.day in DAY_CODES && it.start != null && it.end != null }
+            if (raw == null && key.isNotBlank()) {
+                GoogleAIProvider(key).generateWithImage(prompt, image, json = true)
+                    .onSuccess { raw = it }.onFailure { errors += "Gemini: " + describe(it) }
+            }
+            if (raw == null) throw IllegalStateException(errors.joinToString("\n"))
+            val slots = parseSlots(raw!!).filter { it.day in DAY_CODES && it.start != null && it.end != null }
             require(slots.isNotEmpty()) { "Không đọc được buổi học nào trong ảnh. Thử ảnh rõ hơn, chụp cả tuần." }
 
             val dao = AppDatabase.getInstance(context).scheduleDao()
@@ -187,6 +193,20 @@ object AIPlanner {
     }
 
     // ── Tiện ích ──────────────────────────────────────────────────────
+
+    fun describe(e: Throwable): String = when {
+        e is retrofit2.HttpException && e.code() == 503 -> "máy chủ đang quá tải (503)"
+        e is retrofit2.HttpException && e.code() == 429 -> "hết lượt miễn phí, thử lại sau ít phút (429)"
+        e is retrofit2.HttpException && e.code() in 400..403 -> "key sai hoặc ảnh không hợp lệ (${e.code()}${errorBody(e)})"
+        e is retrofit2.HttpException -> "lỗi ${e.code()}${errorBody(e)}"
+        e is java.net.SocketTimeoutException -> "trả lời quá lâu"
+        e is java.net.UnknownHostException -> "không có mạng"
+        else -> e.message ?: e.javaClass.simpleName
+    }
+
+    private fun errorBody(e: retrofit2.HttpException): String =
+        runCatching { e.response()?.errorBody()?.string()?.let { Regex("\"message\"\\s*:\\s*\"([^\"]{0,120})").find(it)?.groupValues?.get(1) } }
+            .getOrNull()?.let { ": $it" } ?: ""
 
     private fun parseSlots(raw: String): List<Slot> =
         Gson().fromJson(extractJson(raw, '[', ']'), Array<Slot>::class.java)?.toList().orEmpty()

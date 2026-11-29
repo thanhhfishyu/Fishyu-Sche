@@ -76,13 +76,19 @@ private val DarkColorScheme = darkColorScheme(
 fun SmartSchedulerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     customColors: ExtractedColors? = null,
+    accent: androidx.compose.ui.graphics.Color? = null,
+    imageAsBackground: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        customColors != null -> imageColorScheme(customColors)
+    val base = when {
+        customColors != null && imageAsBackground -> imageColorScheme(customColors)
+        customColors != null -> if (customColors.isDark) DarkColorScheme else LightColorScheme
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
+    // Màu nhấn: chọn tay > lấy từ ảnh (khi ảnh chỉ ở header) > màu của bảng màu.
+    val pick = accent ?: if (customColors != null && !imageAsBackground) customColors.primary else null
+    val colorScheme = if (pick != null) withAccent(base, pick) else base
     MaterialTheme(
         colorScheme = colorScheme,
         typography = AppTypography,
@@ -125,5 +131,22 @@ private fun imageColorScheme(c: ExtractedColors): androidx.compose.material3.Col
         surfaceContainerLow = glass.copy(alpha = 0.78f),
         surfaceContainerHigh = glass.copy(alpha = 0.88f),
         outline = mix(primary, glass, 0.4f)
+    )
+}
+
+/** Thay màu nhấn của một bảng màu, giữ nguyên nền và chữ. */
+private fun withAccent(
+    base: androidx.compose.material3.ColorScheme,
+    accent: androidx.compose.ui.graphics.Color
+): androidx.compose.material3.ColorScheme {
+    val dark = base.surface.luminance() < 0.5f
+    val glass = if (dark) androidx.compose.ui.graphics.Color(0xFF0A1628) else androidx.compose.ui.graphics.Color(0xFFF7FBFD)
+    val primary = if (dark) mix(accent, androidx.compose.ui.graphics.Color.White, 0.15f) else accent
+    val container = mix(accent, glass, 0.65f)
+    return base.copy(
+        primary = primary, onPrimary = onColor(primary),
+        primaryContainer = container, onPrimaryContainer = onColor(container),
+        secondaryContainer = mix(accent, glass, 0.75f), onSecondaryContainer = onColor(mix(accent, glass, 0.75f)),
+        surfaceTint = primary, inversePrimary = mix(accent, glass, 0.4f)
     )
 }
