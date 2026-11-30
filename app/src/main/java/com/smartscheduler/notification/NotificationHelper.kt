@@ -106,45 +106,12 @@ object NotificationHelper {
      * Falls back to an inexact alarm when the caller lacks
      * SCHEDULE_EXACT_ALARM permission (API 31+).
      */
-    fun scheduleReminder(
-        context: Context,
-        reminderId: Long,
-        title: String,
-        message: String,
-        triggerTime: Long
-    ) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val pendingIntent = buildReminderPendingIntent(context, reminderId, title, message)
+    /** Đặt nhắc nhở dạng báo thức (xem [com.smartscheduler.alarm.AlarmScheduler]). */
+    fun scheduleReminder(context: Context, reminderId: Long, title: String, message: String, triggerTime: Long) =
+        com.smartscheduler.alarm.AlarmScheduler.scheduleReminder(context, reminderId, title, message, triggerTime)
 
-        try {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerTime,
-                pendingIntent
-            )
-        } catch (_: SecurityException) {
-            // Exact alarm permission denied — fall back to inexact.
-            alarmManager.set(
-                AlarmManager.RTC_WAKEUP,
-                triggerTime,
-                pendingIntent
-            )
-        }
-    }
-
-    /**
-     * Cancels a previously scheduled reminder alarm.
-     */
-    fun cancelReminder(context: Context, reminderId: Long) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val pendingIntent = buildReminderPendingIntent(
-            context,
-            reminderId,
-            title = "",
-            message = ""
-        )
-        alarmManager.cancel(pendingIntent)
-    }
+    fun cancelReminder(context: Context, reminderId: Long) =
+        com.smartscheduler.alarm.AlarmScheduler.cancelReminder(context, reminderId)
 
     // ── Private helpers ──────────────────────────────────────────────
 
@@ -158,25 +125,4 @@ object NotificationHelper {
         )
     }
 
-    private fun buildReminderPendingIntent(
-        context: Context,
-        reminderId: Long,
-        title: String,
-        message: String
-    ): PendingIntent {
-        val intent = Intent(context, ReminderReceiver::class.java).apply {
-            putExtra(EXTRA_REMINDER_ID, reminderId)
-            putExtra(EXTRA_TITLE, title)
-            putExtra(EXTRA_MESSAGE, message)
-        }
-
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-
-        return PendingIntent.getBroadcast(
-            context,
-            reminderId.toInt(),
-            intent,
-            flags
-        )
-    }
 }

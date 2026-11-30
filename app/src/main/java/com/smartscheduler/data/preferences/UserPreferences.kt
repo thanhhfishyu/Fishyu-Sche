@@ -27,7 +27,10 @@ class UserPreferences(private val context: Context) {
         val THEME_ACCENT = intPreferencesKey("theme_accent")       // 0 = lấy từ ảnh / mặc định
         val THEME_DIM = intPreferencesKey("theme_dim")             // độ tối phủ lên ảnh, 0..80 (%)
         val THEME_SCOPE = stringPreferencesKey("theme_scope")
-        val PLAN_NOTES = stringPreferencesKey("plan_notes")        // ghi chú bạn dặn AI khi xếp lịch      // "all" | "header"
+        val PLAN_NOTES = stringPreferencesKey("plan_notes")
+        val ALARM_STYLE = booleanPreferencesKey("alarm_style")        // true: chuông báo thức toàn màn hình
+        val CLASS_ALARM = booleanPreferencesKey("class_alarm")        // báo trước mỗi buổi trong lịch
+        val CLASS_LEAD = intPreferencesKey("class_alarm_lead")        // báo trước bao nhiêu phút        // ghi chú bạn dặn AI khi xếp lịch      // "all" | "header"
     }
 
     val googleAiKey: Flow<String> = context.dataStore.data.map { preferences ->
@@ -120,4 +123,11 @@ class UserPreferences(private val context: Context) {
 
     val planNotes: Flow<String> = context.dataStore.data.map { it[PLAN_NOTES] ?: "" }
     suspend fun savePlanNotes(notes: String) { context.dataStore.edit { it[PLAN_NOTES] = notes } }
+
+    val alarmStyle: Flow<Boolean> = context.dataStore.data.map { it[ALARM_STYLE] ?: true }
+    val classAlarm: Flow<Boolean> = context.dataStore.data.map { it[CLASS_ALARM] ?: true }
+    val classLead: Flow<Int> = context.dataStore.data.map { it[CLASS_LEAD] ?: 10 }
+    suspend fun saveAlarmStyle(v: Boolean) { context.dataStore.edit { it[ALARM_STYLE] = v } }
+    suspend fun saveClassAlarm(v: Boolean) { context.dataStore.edit { it[CLASS_ALARM] = v } }
+    suspend fun saveClassLead(v: Int) { context.dataStore.edit { it[CLASS_LEAD] = v } }
 }

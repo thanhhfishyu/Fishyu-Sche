@@ -313,6 +313,9 @@ fun SettingsScreen(
                 }
             }
 
+            // ── Báo thức ──
+            item { AlarmSettingsCard(viewModel) }
+
             // ── 3. Notifications ──
             item {
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
@@ -394,7 +397,7 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Phiên bản 1.6. Thời gian biểu cho sinh viên, bơi qua deadline nhẹ nhàng hơn.",
+                            text = "Phiên bản 1.7. Thời gian biểu cho sinh viên, bơi qua deadline nhẹ nhàng hơn.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

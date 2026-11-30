@@ -138,4 +138,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun saveThemeAccent(argb: Int) { viewModelScope.launch { prefs.saveThemeAccent(argb) } }
     fun saveThemeDim(p: Int) { viewModelScope.launch { prefs.saveThemeDim(p) } }
     fun saveThemeScope(s: String) { viewModelScope.launch { prefs.saveThemeScope(s) } }
+
+    val alarmStyle: StateFlow<Boolean> = prefs.alarmStyle.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+    val classAlarm: StateFlow<Boolean> = prefs.classAlarm.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+    val classLead: StateFlow<Int> = prefs.classLead.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 10)
+    fun saveAlarmStyle(v: Boolean) { viewModelScope.launch { prefs.saveAlarmStyle(v) } }
+    fun saveClassAlarm(v: Boolean) { viewModelScope.launch { prefs.saveClassAlarm(v) } }
+    fun saveClassLead(v: Int) { viewModelScope.launch { prefs.saveClassLead(v) } }
 }
